@@ -7,8 +7,8 @@ the fast 2-D trainer, domain randomisation, the SAC-vs-PPO comparison and the Ga
 Self-contained package that trains **SAC** and **PPO** navigation policies for the mecanum
 robot of `DRL_Robotics` *without* ROS 2 or Gazebo (a fast 2-D simulator that reproduces the
 4 x 4 m arena, the 360-ray LiDAR and the 16-D observation of `robot_nav_env2.py`), compares
-them against a P-controller baseline, and then runs the trained policies on the real Gazebo
-robot through a ROS 2 inference node.
+them against a P-controller baseline, and then runs the trained policies on the robot in Gazebo
+through a ROS 2 inference node.
 
 ```
 drl_nav_standalone/
@@ -18,7 +18,7 @@ drl_nav_standalone/
   compare.py             aggregate runs -> learning curves, bar charts, comparison.md
   models/                shipped policies: sac_best.zip, ppo_best.zip (+ ppo_nominal_best.zip ablation)
   results/               2-D results: comparison.md, learning_curves.png, trajectories, GIFs
-  results_gazebo/        Gazebo results measured on the cloud VM (CSV + summary + trajectory plots)
+  results_gazebo/        Gazebo results (CSV + summary + trajectory plots)
   runs/                  training logs of the shipped runs (evaluations.npz, monitor.csv, config.json)
   ros2/
     gazebo_demo.launch.py   world + robot + bridge (gui:=true|false)
@@ -34,7 +34,7 @@ drl_nav_standalone/
 
 ---
 
-## 1. Quick start on the VirtualBox machine (Ubuntu 24.04, ROS 2 Jazzy, Gazebo Harmonic)
+## 1. Quick start (Ubuntu 24.04, ROS 2 Jazzy, Gazebo Harmonic)
 
 ```bash
 # 0. unpack next to your ROS workspace
@@ -99,7 +99,7 @@ Manual equivalent: `ros2 launch ros2/gazebo_demo.launch.py rviz:=true` in one te
 
 ## 2. Results
 
-All numbers below were produced overnight on a GCP VM (n1-standard-8 + Tesla T4, Ubuntu 24.04, ROS 2 Jazzy,
+All numbers below were produced on a GCP VM (n1-standard-8 + Tesla T4, Ubuntu 24.04, ROS 2 Jazzy,
 Gazebo Harmonic 8.15).  Full tables: `results/comparison.md` (2-D) and `results_gazebo/gazebo_summary.md`.
 
 ### 2.1 Training (domain randomisation on, random start + goal)
@@ -112,7 +112,7 @@ Gazebo Harmonic 8.15).  Full tables: `results/comparison.md` (2-D) and `results_
 * SAC reaches ~95 % success after **~70 k** steps; PPO needs ~200 k steps for the same and stays noisier
   (see `results/learning_curves.png`).  PPO is ~9x more sample-hungry but 9x cheaper per step, so both
   need ~45-60 min of wall-clock here.
-* Compare with the report: 26 k Gazebo steps took ~2.4 h at 3 FPS and ended at 60 % success (5 episodes).
+* For comparison, in the original report 26 k Gazebo steps took ~2.4 h at 3 FPS and ended at 60 % success (5 episodes).
   The 2-D simulator runs at ~4 700 steps/s, so 300 k steps of experience cost minutes instead of ~28 h.
 
 ### 2.2 2-D simulator evaluation (200 random start/goal episodes, deterministic policy)
@@ -134,7 +134,7 @@ Gazebo Harmonic 8.15).  Full tables: `results/comparison.md` (2-D) and `results_
 Across seeds: SAC-DR 99.5-100 % (4 seeds), PPO-DR 96-98.5 % (3 seeds).  One step = 0.12 s.
 Plots: `results/comparison_bars.png`, `results/eval_*_traj.png`, GIFs `results/sac_demo.gif`, `results/ppo_demo.gif`.
 
-### 2.3 Gazebo evaluation (real robot model, headless Gazebo Harmonic, 20 episodes, identical start/goal sequence)
+### 2.3 Gazebo evaluation (full robot model, headless Gazebo Harmonic, 20 episodes, identical start/goal sequence)
 
 | policy | success | collision | timeout | steps to goal | time to goal | path eff. |
 |---|---|---|---|---|---|---|
@@ -199,12 +199,12 @@ simulator collided in 6/6 Gazebo episodes**; with it the same training recipe tr
 2. **Lateral slip.**  A pure `linear.y = 0.5` command moves the robot at roughly half that speed and drags
    it backwards ~0.37 m per metre of strafing (mecanum wheel contact model).  Modelled by the randomisation.
 3. **Velocity feature.**  Measured twist depends on plugin, frame and latency; the last *commanded*
-   velocity is identical in simulation and on the robot, so both use it (the original `final_sac.py` did too).
+   velocity is identical in the 2-D simulator and in Gazebo, so both use it (the original `final_sac.py` did too).
 4. **Stale observations after teleport.**  The node waits until the pose source confirms the new pose and a
    fresh scan arrived (fixes the "stale observations after reset" bug from the report).
 5. **LiDAR floor.**  Readings < 0.08 m are treated as self-hits and set to max range, as in the report.
 
-### 3.4 Assumptions made (you were asleep)
+### 3.4 Design assumptions
 * Trained on **random goals** (the report used a fixed goal at (2.5, 2.5)); fixed-goal numbers are also
   reported and the demo accepts `GOAL="2.5 2.5"`.
 * Goal tolerance 0.30 m and collision threshold 0.20 m (report: 0.3 m success, 0.15 m collision; 0.20 m
